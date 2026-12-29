@@ -1,0 +1,362 @@
+---
+title: "Práctica de ETL: Análisis de Datos Deportivos"
+format: html
+
+---
+
+# Análisis de la Eurocup
+## 0. Cargas de librerías previas 
+Antes de entrar en materia importamos todas las librerias de **Python** que serán utilizadas durante el proyecto.
+
+```{python}
+#Carga de las librerías
+import pandas as pd
+import numpy as np 
+import matplotlib.pyplot as plt
+```
+
+## 1. Introducción 
+
+### 1.1 Fuente y documentación del dataset
+
+Los datasets utilizados han sido descargados y provienen del repositorio de Kaggle **Euroleague and Eurocup Datasets**. Creado por Babis Samothrakis, este repositorio contiene datasets generados por la API oficial de la Euroliga sobre las competiciones de **Euroleague** y **Eurocup** desde la temporada 2007-2008 hasta la actual temporada 2026-2027.
+
+Dentro de los 14 datasets del repositorio nos quedaremos únicamente con los correspondientes a la **Eurocup**.
+
+### 1.2 Carga de los datasets al entorno de trabajo y lectura
+
+Tras descargar desde Kaggle los datasets a nuestro ordenador cargamos los datasets para su utilización utilizando pandas y la función **read_csv**, ya que los 7 datasets que usaremos son del tipo CSV.
+```{python}
+#Lectura de los datasets
+df_box_score=pd.read_csv("eurocup_box_score.csv")
+df_comparison=pd.read_csv("eurocup_comparison.csv")
+df_header=pd.read_csv("eurocup_header.csv")
+df_play_by_play=pd.read_csv("eurocup_play_by_play.csv")
+df_players=pd.read_csv("eurocup_players.csv")
+df_points=pd.read_csv("eurocup_points.csv")
+df_teams=pd.read_csv("eurocup_teams.csv")
+```
+
+### 1.3 Verificación de la estructura de los datasets
+
+Con la función **.info()** podemos ver de cada dataset el número de columnas que tiene, el nombre de esas columnas, el número de filas, el número de elementos no nulos de cada columna y el **type** de los datos de cada columna.
+```{python}
+df_box_score.info()
+df_comparison.info()
+df_header.info()
+df_play_by_play.info()
+df_players.info()
+df_points.info()
+df_teams.info()
+```
+
+
+### 1.4 Muestra de las primeras filas y dimensiones de cada dataset
+
+Para mostrar las primeras 10 filas de cada dataset utilizaremos la función **.head**. Respecto a las dimensiones, se podrían sacar implícitamente del **.info** de la sección anterior pero podemos sacarlas más directamente con la función **.shape**. Esta función nos da una tupla con el número de filas en la primera posición y el número de columnas en la segunda.
+
+#### 1.4.1 df_box_score
+```{python}
+#dataset df_box_score
+df_box_score.head(10)
+df_box_score.shape #98331 x 32 
+```
+
+#### 1.4.2 df_comparison
+```{python}
+#dataset df_comparison
+df_comparison.head(10)
+df_comparison.shape #3954 x 49
+```
+
+#### 1.4.3 df_header
+```{python}
+#dataset df_header
+df_header.head(10)
+df_header.shape #3954 x 43
+```
+
+#### 1.4.4 df_play_by_play
+```{python}
+#dataset df_play_by_play
+df_play_by_play.head(10)
+df_play_by_play.shape #2061847 x 21
+```
+
+#### 1.4.5 df_players
+```{python}
+#dataset df_players
+df_players.head(10)
+df_players.shape #2061847 x 21
+```
+
+#### 1.4.6 df_points
+```{python}
+#dataset df_points
+df_points.head(10)
+df_points.shape #599506 x 24
+```
+
+#### 1.4.7 df_teams
+```{python}
+#dataset df_teams
+df_teams.head(10)
+df_teams.shape #606 x 45
+```
+
+## 2. Pre-procesamiento
+
+### 2.1 Limpieza de los datasets
+En primer lugar utilizaremos la función **.isnull()** para ver si hay valores nulos en cada columna de los datasets junto a la función **.sum()** para que sume cuántos valores nulos hay en cada columna. 
+
+En el caso de que hubiera valores nulos en los datasets, se procederá a decidir que hacer con ellos. Esta decisión se tomará individualmente con cada dataset.
+
+#### 2.1.1 df_box_score
+
+```{python}
+#Búsqueda de valores nulos
+df_box_score.isnull().sum()
+```
+
+Hay 5 valores nulos en la columna *minutes*. Al ser pocas vamos a verlas individualmente para ver qué hacer con ellos.
+
+```{python}
+filas_nulas = df_box_score[df_box_score["minutes"].isna()]
+print(filas_nulas)
+```
+
+Tras la consulta podemos ver que son 5 jugadores que no empezaron el partido, que se supone que jugaron algo pero viendo sus estadísticas se puede suponer que fue muy poco tiempo. Hemos decidido eliminar esas filas del dataset ya que no aportan información relevante.
+
+```{python}
+#Eliminación de las filas con valores nulos en la columna "minutes"
+df_box_score = df_box_score.dropna(subset=["minutes"])
+#Verificación de la eliminación de los valores nulos
+df_box_score.isnull().sum() #No hay valores nulos
+```
+
+#### 2.1.2 df_comparison
+```{python}
+#Búsqueda de valores nulos
+df_comparison.isnull().sum() # 268 valores nulos en "points_max_lead_a" y 484 en "points_max_lead_b"
+```
+
+Podemos ver que tenemos valores nulos en las columnas *points_max_lead_a* y *points_max_lead_b*. Estas columnas nos muestran el marcador en el momento de máxima ventaja del equipo a o b respectivamente. Veamos que sucede.
+
+```{python}
+#Búsqueda de las filas con valores nulos en "points_max_lead_b" y estudiamos el valor de ventaja máximo 
+filas_nulas_com_a= df_comparison[df_comparison["points_max_lead_a"].isna()]
+max(filas_nulas_com_a["max_lead_a"])
+```
+
+```{python}
+#Búsqueda de las filas con valores nulos en "points_max_lead_b" y estudiamos el valor de ventaja máximo 
+filas_nulas_com_b = df_comparison[df_comparison["points_max_lead_b"].isna()]
+max(filas_nulas_com_b["max_lead_b"])
+```
+
+Se puede observar que esos valores nulos suceden cuando el equipo a o b no tuvo ventaja en ningún momento del partido. Por lo tanto, vamos a rellenar estos valores nulos con una cadena de texto que indique que el equipo no tuvo ventaja en ningún momento del partido. Para ello utilizaremos la función **.fillna()**. 
+
+```{python}
+#Rellenamos los valores nulos con la cadena de texto "No max lead"
+df_comparison["points_max_lead_a"] = df_comparison["points_max_lead_a"].fillna("No max lead")
+df_comparison["points_max_lead_b"] = df_comparison["points_max_lead_b"].fillna("No max lead")
+df_comparison.isnull().sum() #No hay valores nulos
+```
+
+#### 2.1.3 df_header
+```{python}
+#Búsqueda de valores nulos
+df_header.isnull().sum() #1913 valores nulos en las columnas de entrenadores, 2 valores nulos en "remaining_partial_time" y gran cantidad de valores nulos en las puntuaciones de la prórroga
+```
+
+Tras volver a utilizar la función **.isnull()** podemos ver que hay 1913 valores nulos en las columnas de entrenadores, 2 valores nulos en *remaining_partial_time* y gran cantidad de valores nulos en las puntuaciones de la prórroga.
+
+Para los valores nulos de las columnas de la prórroga, estos suceden porque no ha habido prórroga en esos partidos. No podemos rellenar con un número porque parecería que la prórroga si se ha jugado y no podemos poner una cadena de texto diciendo que no se jugó prórroga porque son columnas numéricas. Por lo tanto, dejamos los valores nulos de estas columnas.
+
+```{python}
+df_header["coach_a"] = df_header["coach_a"].fillna("UNKNOWN COACH")
+df_header["coach_b"] = df_header["coach_b"].fillna("UNKNOWN COACH")
+```
+
+No tenemos forma de saber quienes eran los entrenadores en los valores nulos de las columnas *coach_a* y *coach_b*, por lo que vamos a rellenar esos valores nulos con la cadena de texto "UNKNOWN COACH" para indicar que no sabemos quién era el entrenador en ese partido. Utilizamos la función **.fillna()**.
+
+```{python}
+df_header["remaining_partial_time"].value_counts()
+```
+
+Observamos que la columna *remaining_partial_time* indica el tiempo restante del partido. Tras una pequeña investigación vemos que no sucedió nada extraño en esos partidos, por lo que usaremos **.fillna()** para rellenar esos valores nulos con el valor "00:00", indicando que no queda tiempo restante en el partido.
+
+```{python}
+df_header["remaining_partial_time"] = df_header["remaining_partial_time"].fillna("00:00")
+```
+
+#### 2.1.4 df_play_by_play
+```{python}
+#Búsqueda de valores nulos
+df_play_by_play.isnull().sum() #valores nulos en "team_id" y en "player_id"(será de donde no hay equipo ni jugador), 2 nulos en play_tipe, bastante nulo en general.
+```
+
+Tenemos una gran cantidad de valores nulos en diferentes columnas. Vamos a ver que sucede con los valores nulos de la columna *play_type*.
+
+```{python}
+#Búsqueda de las filas con valores nulos en "play_type"
+filas_nulas_play_by_play= df_play_by_play[df_play_by_play["play_type"].isna()]
+print(filas_nulas_play_by_play)
+```
+
+Podemos observar que son dos filas con prácticamente todos los valores nulos. Por lo tanto, vamos a eliminar esas filas del dataset ya que no aportan información relevante.
+
+```{python}
+#Eliminación de las filas con valores nulos en la columna "play_type"
+df_play_by_play_type = df_play_by_play.dropna(subset=["play_type"])
+```
+
+Veamos ahora los de *team_id* y *player_id*. Observaremos las anotaciones de la columna *play_info* para ver si nos da alguna pista de por qué hay valores nulos en esas columnas.
+
+```{python}
+#Búsqueda de las filas con valores nulos en "team_id"
+filas_nulas_play_by_play_team_player= df_play_by_play[df_play_by_play["team_id"].isna()]
+
+counts=filas_nulas_play_by_play_team_player["play_info"].value_counts()
+```
+
+Para la columna *team_id* revisando la información que nos proporciona la columna *play_info* podemos ver que la mayoría de los valores nulos de esa columna son en acciones donde no hay ningún equipo implicado, como por ejemplo el inicio del partido, el final del partido o el final de un cuarto. Por lo tanto, no vamos a hacer nada con esos valores nulos. A continuación revisaremos los casos excepcionales dónde hay un valor nulo en *team_id* en una jugada donde debería haber un equipo implicado.
+
+```{python}
+eventos_puntuales = ("Time Out", "Bench Foul", "Def Reb")
+
+mask_puntuales = (
+    df_play_by_play["team_id"].isna()
+    & df_play_by_play["play_info"].astype(str).str.startswith(eventos_puntuales)
+)
+
+filas_puntuales = df_play_by_play[mask_puntuales]
+print(filas_puntuales.to_string())
+
+```
+
+Como son tres jugadas puntuales vamos a eliminar esas filas del dataset.
+
+```{python}
+#Eliminación de las filas con valores nulos en la columna "team_id" y "player_id"
+df_play_by_play = df_play_by_play.drop(filas_puntuales.index)
+```
+
+Pasemos ahora a los valores nulos de *player_id*.
+
+```{python}
+#Búsqueda de las filas con valores nulos en "player_id"
+filas_nulas_play_by_play_player= df_play_by_play[df_play_by_play["player_id"].isna()]
+
+counts_player=filas_nulas_play_by_play_player["play_info"].value_counts()
+```
+
+Tal y como sucede con los valores nulos de *team_id*, la mayoría de los valores nulos de *player_id* son en acciones donde no hay ningún jugador implicado, como por ejemplo el inicio del partido, el final del partido o el final de un cuarto. Por lo tanto, no vamos a hacer nada con esos valores nulos. A diferencia que con los valores nulos de *team_id*, hay más casos de jugadas que deberían tener un jugador asociado pero no lo tienen. Al ser casos que no podemos saber a qué jugador pertenecen, vamos a dejar los valores nulos para no asignar erróneamente a un jugador una acción.
+
+Los valores nulos de *player_id* y *team_id* se arrastran también a las columnas *player*, *team* y *dorsal*. Al no tener información de a qué jugador o equipo pertenecen esas acciones, vamos a dejar los valores nulos en esas columnas también.
+
+Seguidamente vamos a revisar la columna *comment* la cuál está completamente vacía. Como no aporta nada, vamos a eliminarla del dataset.
+
+```{python}
+#Eliminación de la columna "comment"
+df_play_by_play = df_play_by_play.drop(columns=["comment"])
+```
+
+Revisemos los nulos de *marker_time*.
+
+```{python}
+#Búsqueda de las filas con valores nulos en "marker_time"
+filas_nulas_play_by_play_marker_time= df_play_by_play[df_play_by_play["marker_time"].isna()]
+counts_marker_time=filas_nulas_play_by_play_marker_time["play_info"].value_counts()
+```
+
+Revisando la columna *play_info* podemos ver que los valores nulos de *marker_time* son en acciones donde no hay ningún tiempo asociado, como por ejemplo el inicio del partido, el final del partido o el final de un cuarto. Por lo tanto, vamos a ponerle el valor "00:00" a esos valores nulos para indicar que terminó el tiempo de juego en ese momento. Para ello utilizaremos la función **.fillna()**.
+
+```{python}
+#Rellenamos los valores nulos con la cadena de texto "00:00"
+df_play_by_play["marker_time"] = df_play_by_play["marker_time"].fillna("00:00")
+```
+
+Por lo tanto solo nos quedan los valores nulos en *points_a* y *points_b*. Estos valores nulos suceden en las filas donde no hay anotación de puntos, por lo que vamos a rellenar esos valores nulos con el marcador del partido en ese momento. Para ello lo rellenaremos con el valor de la fila anterior de la misma columna. Para ello utilizaremos la función **.fillna()** con el parámetro *method="ffill"*. Tenemos un problema con la primera fila de cada partido, ya que podríamos sobreescribir el marcador del partido anterior. Por lo tanto tendremos que revisar que si la fila anterior tiene el mismo *game_id* que la fila actual rellene con el valor de la fila anterior y si no es el mismo que rellene con el valor 0, ya que al ser la primera jugada del partido el marcador es 0-0.
+
+```{python}
+cols = ["points_a", "points_b"]
+
+df_play_by_play[cols] = (
+    df_play_by_play.groupby("game_id", dropna=False, sort=False)[cols]
+    .ffill()
+    .fillna(0)
+)
+
+df_play_by_play.isnull().sum()
+```
+
+#### 2.1.5 df_players
+```{python}
+#Búsqueda de valores nulos
+df_players.isnull().sum() #No hay nulos
+```
+
+En este dataset no hay valores nulos, por lo que no hay que hacer nada.
+#### 2.1.6 df_points
+```{python}
+#Búsqueda de valores nulos
+df_points.isnull().sum() #1 nulo en jugador y muchos nulos en "zone", "fastbreak", "second_chance" y "points_off_turnover"
+```
+
+En este dataset hay un valor nulo en la columna *player_id*, que es el identificador del jugador, habrá que ver por qué sucede ese valor nulo. Además, hay muchos valores nulos en las columnas *zone*, *fastbreak*, *second_chance* y *points_off_turnover*. Esto puede ser debido a que no todos los puntos se anotan en estas situaciones, por lo que es normal que haya valores nulos.
+
+```{python}
+filas_nulas_points_player= df_points[df_points["player"].isna()]
+#max(filas_nulas_points_player["points"])
+print(filas_nulas_points_player)
+```
+
+Como es solamente un registro, decidimos borrar la fila con el valor nulo en la columna *player_id* ya que no aporta información relevante.
+```{python}
+#Eliminación de las filas con valores nulos en la columna "player_"
+df_points = df_points.dropna(subset=["player"])
+#Verificación de la eliminación de los valores nulos
+df_points["player"].isnull().sum()
+```
+
+El propio repositorio de Kaggle indica que los valores nulos en las columnas *fastbreak*, *second_chance* y *points_off_turnover* suceden porque esas tres variables se incluyen a partir de la temporada E2015.Por lo tanto el problema es que no se registraban esos datos en las temporadas anteriores. Por lo tanto, no vamos a hacer nada con esos valores nulos.
+
+```{python}
+filas_nulas_points_zone= df_points[df_points["zone"].isna()]
+#max(filas_nulas_points_player["points"])
+```
+
+Con una primera observación sospechamos que los valores nulos de la columna *zone* se pueden deber a que son todo tiros desde la línea de tiros libres y puede esas ser una zona no codificada para *zone*. Vamos a comprobar que todos los valores nulos de la columna *zone* son tiros libres. Para ello vamos a ver los valores únicos de la columna *action* para las filas con valor nulo en la columna *zone*.
+
+```{python}
+df_points.loc[df_points["zone"].isna(), "action"].value_counts()
+```
+
+Al contrario de lo que sospechábamos, no todos los valores nulos de la columna *zone* son tiros libres. En primer lugar vamos a arreglar los que son tiros libres poniendo en la columna *zone* el valor "Free Throw". Para ello vamos a utilizar la función **.loc[]** para localizar las filas con valor nulo en la columna *zone* y con valor "Free Throw" en la columna *action* y vamos a asignarles el valor "Free Throw" en la columna *zone*.
+
+```{python}
+#Arreglamos los valores nulos de la columna "zone" que son tiros libres
+df_points.loc[(df_points["zone"].isna()) & (df_points["action"]=="Free Throw In"), "zone"] = "Free Throw"
+```
+
+Una vez arreglados los valores nulos que teníamos claro como arreglar, veamos el resto e intentemos encontrar algo en común que explique el valor nulo.
+
+```{python}
+filas_nulas_points_zone_2= df_points[df_points["zone"].isna()]
+```
+
+En los datos se puede ver que las coordenadas de los tiros son (-1,-1). Esto es un indicador de que no hay una zona asignada para esos tiros, por lo que vamos a asignarles la zona "No zone" para indicar que no hay una zona asignada para esos tiros.
+
+```{python}
+#Arreglamos los valores nulos de la columna "zone" que no son tiros libres
+df_points.loc[(df_points["zone"].isna()) & (df_points["coord_x"]==-1) & (df_points["coord_y"]==-1), "zone"] = "No zone"
+```
+
+#### 2.1.7 df_teams
+```{python}
+#Búsqueda de valores nulos
+df_teams.isnull().sum() #No hay nulos
+```
+
+No hay valores nulos en este dataset, por lo tanto no haremos nada con este dataset en esta sección.

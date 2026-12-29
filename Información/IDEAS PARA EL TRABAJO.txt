@@ -1,0 +1,21 @@
+IDEAS PARA EL TRABAJO
+VISUALIZACIÓN PREGUNTAS DIRECTAS (3 Mínimo):
+-Víctima favorita de cada jugador(df_players con df_box_score, df_points)
+-Equipo con mayor +- de la competición en la historia(df_teams)
+-Cuál es la hora con más victorias de cada equipo(df_header)
+Con gráficas:
+
+VISUALIZACIÓN PREGUNTAS CON GRÁFICOS: (3 Mínimo)
+-Evolución del puntaje medio por temporada(df_teams)
+-Distribución puntos por cuarto(box plot y df_play_by_play)
+
+
+COSAS QUE HACER:
+-Código documentado y estructurado
+-Reproducible
+-Mínimo un Group by
+-Mínimo un Join
+-Mínimo dos funciones de creación propia
+-Todo explicado en texto Markdown
+-Anexo de código al final
+-Hay que escribir el reparto de tareas
