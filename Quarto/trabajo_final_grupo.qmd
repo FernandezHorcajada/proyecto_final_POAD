@@ -28,13 +28,14 @@ Dentro de los 14 datasets del repositorio nos quedaremos únicamente con los cor
 Tras descargar desde Kaggle los datasets a nuestro ordenador cargamos los datasets para su utilización utilizando pandas y la función **read_csv**, ya que los 7 datasets que usaremos son del tipo CSV.
 ```{python}
 #Lectura de los datasets
-df_box_score=pd.read_csv("eurocup_box_score.csv")
-df_comparison=pd.read_csv("eurocup_comparison.csv")
-df_header=pd.read_csv("eurocup_header.csv")
-df_play_by_play=pd.read_csv("eurocup_play_by_play.csv")
-df_players=pd.read_csv("eurocup_players.csv")
-df_points=pd.read_csv("eurocup_points.csv")
-df_teams=pd.read_csv("eurocup_teams.csv")
+df_box_score = pd.read_csv("Datos/eurocup_box_score.csv")
+df_comparison = pd.read_csv("Datos/eurocup_comparison.csv")
+df_header = pd.read_csv("Datos/eurocup_header.csv")
+df_play_by_play = pd.read_csv("Datos/eurocup_play_by_play.csv")
+df_players = pd.read_csv("Datos/eurocup_players.csv")
+df_points = pd.read_csv("Datos/eurocup_points.csv")
+df_teams = pd.read_csv("Datos/eurocup_teams.csv")
+
 ```
 
 ### 1.3 Verificación de la estructura de los datasets
@@ -106,7 +107,7 @@ df_teams.shape #606 x 45
 
 ## 2. Pre-procesamiento
 
-### 2.1 Limpieza de los datasets
+### 2.1 Limpieza de los datasets(valores nulos)
 En primer lugar utilizaremos la función **.isnull()** para ver si hay valores nulos en cada columna de los datasets junto a la función **.sum()** para que sume cuántos valores nulos hay en cada columna. 
 
 En el caso de que hubiera valores nulos en los datasets, se procederá a decidir que hacer con ellos. Esta decisión se tomará individualmente con cada dataset.
@@ -291,6 +292,24 @@ df_play_by_play[cols] = (
 df_play_by_play.isnull().sum()
 ```
 
+Si vamos justos de funciones, usaremos esta: 
+
+```{python}
+def rellenar_marcador_por_partido(df, group_col="game_id", cols=("points_a", "points_b"), fill_inicial=0):
+    cols = list(cols)
+    out = df.copy()
+    out[cols] = (
+        out.groupby(group_col, dropna=False, sort=False)[cols]
+        .ffill()
+        .fillna(fill_inicial)
+    )
+    return out
+
+df_play_by_play = rellenar_marcador_por_partido(df_play_by_play)
+df_play_by_play.isnull().sum()
+
+```
+
 #### 2.1.5 df_players
 ```{python}
 #Búsqueda de valores nulos
@@ -360,3 +379,9 @@ df_teams.isnull().sum() #No hay nulos
 ```
 
 No hay valores nulos en este dataset, por lo tanto no haremos nada con este dataset en esta sección.
+
+### 2.2 Limpieza de los datasets(eliminación temporadas incompletas o con valores atípicos)
+Aquí podríamos hacer una función por cada dataset de que si encuentra el valor 2026, 2020 o 2022 los elimine por temporada incompleta.
+### 2.3 Conversión columnas temporales
+
+### 2.4 Variables derivadas
